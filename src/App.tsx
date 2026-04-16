@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Loader2, Printer, FileText, Upload, CheckCircle2, ExternalLink } from 'lucide-react';
-import { extractCVData } from './services/geminiService';
+import React, { useState, useEffect } from 'react';
+import { Loader2, Printer, FileText, Upload, CheckCircle2, ExternalLink, Settings } from 'lucide-react';
+import { extractCVData, checkApiKey } from './services/geminiService';
 import { EmployeeData, emptyEmployeeData } from './types';
 import { FormHS02 } from './components/FormHS02';
 import { FormHS01 } from './components/FormHS01';
@@ -12,6 +12,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'hs01' | 'hs02'>('hs02');
   const [error, setError] = useState('');
   const [showPrintWarning, setShowPrintWarning] = useState(false);
+  
+  // Settings State
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [keyStatus, setKeyStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle');
+
+  useEffect(() => {
+    const storedKey = localStorage.getItem('gemini_api_key');
+    if (storedKey) setApiKeyInput(storedKey);
+  }, []);
 
   const handleExtract = async () => {
     if (!inputText.trim()) {
@@ -42,8 +52,35 @@ export default function App() {
     }
   };
 
+  const handleCheckKey = async () => {
+    if (!apiKeyInput.trim()) return;
+    setKeyStatus('checking');
+    const isValid = await checkApiKey(apiKeyInput.trim());
+    setKeyStatus(isValid ? 'valid' : 'invalid');
+  };
+
+  const handleSaveKey = () => {
+    if (apiKeyInput.trim()) {
+      localStorage.setItem('gemini_api_key', apiKeyInput.trim());
+    } else {
+      localStorage.removeItem('gemini_api_key');
+    }
+    setIsSettingsOpen(false);
+    setKeyStatus('idle');
+  };
+
   return (
-    <div className="h-screen print:h-auto print:block flex flex-col p-6 print:p-0 max-w-[1400px] print:max-w-none mx-auto w-full bg-[var(--bg-color)] print:bg-white">
+    <div className="h-screen print:h-auto print:block flex flex-col p-6 print:p-0 max-w-[1400px] print:max-w-none mx-auto w-full bg-[var(--bg-color)] print:bg-white relative">
+      
+      {/* SETTINGS BUTTON */}
+      <button
+        onClick={() => setIsSettingsOpen(true)}
+        className="fixed top-4 right-4 z-[50] p-3 bg-white rounded-full shadow-md hover:bg-gray-50 border border-gray-200 text-gray-600 transition-colors no-print"
+        title="Cài đặt hệ thống"
+      >
+        <Settings className="w-5 h-5" />
+      </button>
+
       <header className="flex w-full justify-between items-center mb-6 no-print shrink-0">
         <div className="text-xl font-extrabold text-[var(--primary)] flex items-center gap-2">
           <div className="w-8 h-8 bg-[var(--primary)] rounded-lg flex items-center justify-center text-white">
@@ -231,6 +268,54 @@ export default function App() {
             <button onClick={() => setShowPrintWarning(false)} className="btn btn-primary w-full shadow-md">
               Đã hiểu, tôi sẽ mở ở tab mới
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* SETTINGS MODAL */}
+      {isSettingsOpen && (
+        <div className="fixed inset-0 bg-black/60 z-[9999] flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl p-8 max-w-md w-full shadow-2xl flex flex-col">
+            <div className="flex justify-between items-center mb-6">
+               <h3 className="text-lg font-bold text-[var(--text-main)] flex items-center gap-2">
+                  <Settings className="w-5 h-5 text-[var(--primary)]"/> Cài đặt hệ thống
+               </h3>
+               <button onClick={() => setIsSettingsOpen(false)} className="text-gray-400 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg w-8 h-8 flex items-center justify-center transition-colors">✕</button>
+            </div>
+
+            <label className="text-sm font-semibold mb-2 text-[var(--text-main)]">Google Gemini API Key</label>
+            <p className="text-xs text-[var(--text-muted)] mb-4">
+               Nếu bạn muốn sử dụng ứng dụng này độc lập (Vercel, Local), hãy nhập Gemini API Key của bạn vào dưới đây.
+            </p>
+            
+            <input
+               type="password"
+               className="w-full p-3 border border-gray-300 rounded-lg mb-4 outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary-soft)] transition-all font-mono text-sm"
+               placeholder="Nhập API Key bắt đầu bằng AIza..."
+               value={apiKeyInput}
+               onChange={(e) => {
+                   setApiKeyInput(e.target.value);
+                   setKeyStatus('idle');
+               }}
+            />
+
+            <div className="min-h-[24px] mb-4">
+               {keyStatus === 'checking' && <p className="text-[13px] text-blue-600 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin"/> Đang kiểm tra Key...</p>}
+               {keyStatus === 'valid' && <p className="text-[13px] text-[var(--success)] flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/> API Key hợp lệ và hoạt động tốt!</p>}
+               {keyStatus === 'invalid' && <p className="text-[13px] text-red-600">❌ API Key không hợp lệ hoặc không có quyền truy cập.</p>}
+            </div>
+
+            <div className="flex gap-3">
+               <button onClick={handleCheckKey} disabled={keyStatus === 'checking' || !apiKeyInput.trim()} className="flex-1 py-3 px-4 rounded-xl bg-gray-100 font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-50 transition-colors text-[14px]">
+                  Kiểm tra Key
+               </button>
+               <button onClick={handleSaveKey} className="flex-1 py-3 px-4 rounded-xl bg-[var(--primary)] font-semibold text-white hover:bg-blue-700 transition-colors shadow-md text-[14px]">
+                  Lưu & Đóng
+               </button>
+            </div>
+            <p className="text-xs text-gray-400 mt-6 text-center bg-gray-50 p-3 rounded-lg">
+               Khóa API của bạn được lưu an toàn cục bộ trong trình duyệt (localStorage), không gửi đi đâu ngoài Google.
+            </p>
           </div>
         </div>
       )}

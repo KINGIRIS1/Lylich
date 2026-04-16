@@ -2,21 +2,33 @@ import { GoogleGenAI, Type, Schema } from '@google/genai';
 import { EmployeeData } from '../types';
 
 // Safely get the API key
-const getApiKey = () => {
+export const getActiveApiKey = () => {
+    // Check localStorage first
+    if (typeof window !== 'undefined') {
+        const localKey = localStorage.getItem('gemini_api_key');
+        if (localKey) return localKey;
+    }
+    // Fallback to environment 
     if (typeof process !== 'undefined' && process.env && process.env.GEMINI_API_KEY) {
         return process.env.GEMINI_API_KEY;
     }
-    // Fallback for Vite environment if mapping was different
     // @ts-ignore
     return import.meta.env?.VITE_GEMINI_API_KEY || '';
 };
 
-// Initialize the API client
-// In AI Studio, we don't strictly need to pass the key if it's in the environment correctly,
-// but it's safe to explicitly pass it to ensure the client has what it needs.
-// For AI studio env:
-const aiOptions = getApiKey() ? { apiKey: getApiKey() } : {};
-const ai = new GoogleGenAI(aiOptions);
+export async function checkApiKey(apiKey: string): Promise<boolean> {
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: 'reply "ok" in plain text',
+    });
+    return !!response.text;
+  } catch (error) {
+    console.error("API validation check failed", error);
+    return false;
+  }
+}
 
 const schema: Schema = {
   type: Type.OBJECT,
@@ -139,6 +151,13 @@ const schema: Schema = {
 };
 
 export async function extractCVData(text: string): Promise<Partial<EmployeeData>> {
+  const apiKey = getActiveApiKey();
+  if (!apiKey) {
+    throw new Error("Lỗi: Không tìm thấy API Key. Vui lòng mở Cài đặt (⚙️ góc phải trên) để thêm khóa API.");
+  }
+  
+  const ai = new GoogleGenAI({ apiKey });
+
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
