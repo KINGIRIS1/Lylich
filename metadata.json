@@ -1,0 +1,6 @@
+{
+  "name": "Chuyển Đổi Hồ Sơ HS01/HS02",
+  "description": "Phần mềm thông minh sử dụng AI để trích xuất nội dung từ Sơ yếu lý lịch và tự động điền vào các mẫu chuẩn HS01-VC/BNV và HS02-VC/BNV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
